@@ -1,6 +1,6 @@
 # Transformer
 
-算法页请打开这个地址，不要点仓库里的 html 文件（那是源码）：
+算法页按十八章写，从循环网络的计算瓶颈推到 GPT 的损失和 KV 缓存。请打开这个地址，不要点仓库里的 html 文件（那是源码）：
 
 https://htmlpreview.github.io/?https://github.com/kxhappy/VLA-/blob/main/transformer/site/index.html
 
