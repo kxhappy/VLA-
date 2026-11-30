@@ -6,6 +6,7 @@
 
 | 目的 | 链接 |
 |---|---|
+| 算法页（Transformer、GPT、BERT、T5、ViT） | https://htmlpreview.github.io/?https://github.com/kxhappy/VLA-/blob/main/transformer/site/index.html |
 | 图解注意力 | https://jalammar.github.io/illustrated-transformer/ |
 | 论文逐段，中文 | https://www.bilibili.com/video/BV1pu411o7BE/ |
 | 注解版代码 | https://nlp.seas.harvard.edu/annotated-transformer/ |

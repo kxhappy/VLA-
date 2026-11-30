@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformer 与 GPT 的算法</title>
+<style>
+  :root {
+    --paper: #f3efe6;
+    --ink: #1c1915;
+    --muted: #5c564c;
+    --line: #ddd4c6;
+    --accent: #0f5f66;
+    --warm: #9a4516;
+    --card: #fffdf8;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Iowan Old Style", Palatino, "Songti SC", "Noto Serif SC", serif;
+    line-height: 1.65;
+    font-size: 18px;
+  }
+  header.top { padding: 48px 24px 18px; max-width: 920px; margin: 0 auto; }
+  header.top p.kicker {
+    letter-spacing: 0.14em; text-transform: uppercase;
+    font-family: "Avenir Next", "Segoe UI", sans-serif;
+    font-size: 12px; color: var(--accent); margin: 0 0 8px;
+  }
+  h1 { font-weight: 560; font-size: 40px; line-height: 1.15; margin: 0 0 12px; }
+  .lede { font-size: 20px; color: var(--muted); margin: 0; max-width: 42em; }
+  nav {
+    position: sticky; top: 0; z-index: 2;
+    background: rgba(243,239,230,0.94);
+    border-bottom: 1px solid var(--line);
+  }
+  nav ol {
+    max-width: 920px; margin: 0 auto; padding: 10px 24px;
+    display: flex; flex-wrap: wrap; gap: 8px 14px;
+    list-style: none;
+    font-family: "Avenir Next", "Segoe UI", sans-serif; font-size: 14px;
+  }
+  nav a { color: var(--ink); text-decoration: none; border-bottom: 1px solid transparent; }
+  nav a:hover { border-bottom-color: var(--accent); }
+  main { max-width: 920px; margin: 0 auto; padding: 8px 24px 80px; }
+  section { padding: 28px 0 8px; border-top: 1px solid var(--line); }
+  h2 { font-size: 28px; margin: 0 0 8px; }
+  h3 { font-size: 20px; margin: 22px 0 6px; }
+  p { margin: 10px 0; }
+  a { color: var(--accent); }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 16px; margin: 16px 0;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; }
+  label {
+    display: flex; flex-direction: column; gap: 4px;
+    font-family: "Avenir Next", "Segoe UI", sans-serif; font-size: 13px; color: var(--muted);
+  }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  button, .chip {
+    font-family: "Avenir Next", "Segoe UI", sans-serif;
+    background: var(--ink); color: var(--paper); border: 0; border-radius: 999px;
+    padding: 8px 14px; font-size: 14px; cursor: pointer;
+  }
+  button.ghost, .chip {
+    background: transparent; color: var(--ink); border: 1px solid var(--line);
+  }
+  .chip.on { background: var(--ink); color: var(--paper); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  table { width: 100%; border-collapse: collapse; font-family: "Avenir Next", "Segoe UI", sans-serif; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .formula {
+    font-family: "Avenir Next", "Segoe UI", sans-serif;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px; margin: 12px 0; overflow-x: auto;
+  }
+  .note { color: var(--muted); font-size: 15px; }
+  .barline { display: grid; grid-template-columns: 4.2em 1fr 4.2em; gap: 8px; align-items: center; margin: 4px 0; font-family: "Avenir Next", "Segoe UI", sans-serif; font-size: 13px; }
+  .track { height: 10px; background: #efe8dc; border-radius: 99px; overflow: hidden; }
+  .fill { height: 100%; background: var(--accent); width: 0; }
+  .fill.warm { background: var(--warm); }
+  .matrix { border-collapse: separate; border-spacing: 4px; }
+  .matrix td {
+    border: 0; border-radius: 6px; text-align: center; padding: 8px 4px;
+    font-variant-numeric: tabular-nums; min-width: 3.4em;
+  }
+  .steps { font-family: "Avenir Next", "Segoe UI", sans-serif; font-size: 14px; line-height: 1.55; }
+  .steps div { margin: 4px 0; }
+  svg.plane { width: 100%; height: 220px; background: var(--paper); border-radius: 8px; }
+  footer { color: var(--muted); font-size: 14px; margin-top: 28px; }
+  @media (max-width: 720px) {
+    h1 { font-size: 32px; }
+    .row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <p class="kicker">Algorithm notes · 2026-11</p>
+  <h1>Transformer 与 GPT 的算法</h1>
+  <p class="lede">同一块自注意力，换掩码和损失函数，就是原论文的翻译模型、GPT、BERT 和 T5。这一页把矩阵乘法算到数字。交互里的向量是为了算完而设的，不是某篇论文的权重。</p>
+</header>
+<nav>
+  <ol>
+    <li><a href="#fwd">一次前向</a></li>
+    <li><a href="#embed">嵌入</a></li>
+    <li><a href="#attn">注意力</a></li>
+    <li><a href="#scale">缩放</a></li>
+    <li><a href="#heads">多头</a></li>
+    <li><a href="#block">一个块</a></li>
+    <li><a href="#pos">位置</a></li>
+    <li><a href="#encdec">翻译模型</a></li>
+    <li><a href="#gpt">GPT</a></li>
+    <li><a href="#others">BERT、T5、ViT</a></li>
+    <li><a href="#infer">生成</a></li>
+    <li><a href="#later">后来的零件</a></li>
+  </ol>
+</nav>
+<main>
+
+<section id="fwd">
+  <h2>一次前向在算什么</h2>
+  <p>输入是一串整数，每个整数是词表里的一个位置。输出是同样长度的一串向量，每一行是「这个位置的下一个符号」在整个词表上的分数。训练时拿正确的下一个符号做交叉熵。生成时只取最后一个位置的分数，变成概率，抽出一个符号，接到末尾，再算一次。</p>
+  <div class="formula">logits = W<sub>out</sub> · Block<sub>N</sub>(⋯ Block<sub>1</sub>(E<sub>token</sub> + E<sub>pos</sub>))</div>
+  <p>Block 里面没有循环。任意两个位置的依赖都写成一次矩阵乘法，所以整段可以并行。这是它替换 RNN 的原因：RNN 必须从左算到右，Transformer 的训练不用等前一个位置的隐藏状态。</p>
+  <table>
+    <thead><tr><th>符号</th><th>形状</th><th>含义</th></tr></thead>
+    <tbody>
+      <tr><td>n</td><td>标量</td><td>这段有几个 token</td></tr>
+      <tr><td>d</td><td>标量</td><td>每个 token 的向量维数，论文里叫 d<sub>model</sub></td></tr>
+      <tr><td>X</td><td>n × d</td><td>这一层的输入。一行一个位置</td></tr>
+      <tr><td>词表 V</td><td>标量</td><td>GPT-2 是 50257。最后一层把 d 投到 V</td></tr>
+    </tbody>
+  </table>
+  <p class="note">代码里最前面还有一个 batch 维。下面全部省略它。</p>
+</section>
+
+<section id="embed">
+  <h2>嵌入</h2>
+  <p>词表是一张 n 不参与的矩阵 E，形状 V × d。token 编号 t 对应第 t 行。取出这一行就是查表，数学上等于用 one-hot 去乘 E。</p>
+  <p>GPT-2 把这块矩阵和最后的输出投影绑在一起：输出层是同一张 E 的转置。参数少一块，输入和输出住在同一个向量空间里。原论文的翻译模型没有这么做，输入嵌入、输出投影是两套。</p>
+  <p>嵌入本身不含顺序。把两行对调，后面的注意力算出的集合不变，只是行的顺序跟着对调。顺序要另加，见 <a href="#pos">位置</a>。</p>
+</section>
+
+<section id="attn">
+  <h2>缩放点积注意力</h2>
+  <p>每个位置用三个向量参加运算。查询 q 表示「我在找什么」，键 k 表示「我提供什么」，值 v 表示「被选中时我交出什么」。它们都由这一层的输入线性变出来：</p>
+  <div class="formula">Q = X W<sub>Q</sub>，K = X W<sub>K</sub>，V = X W<sub>V</sub></div>
+  <p>W<sub>Q</sub>、W<sub>K</sub>、W<sub>V</sub> 的形状是 d × d<sub>k</sub>。分数是查询和每个键的点积。点积大，表示两个方向接近。然后在键这一维做 softmax，拿权重去混合值：</p>
+  <div class="formula">Attention(Q, K, V) = softmax(Q K<sup>T</sup> / √d<sub>k</sub>) V</div>
+  <p>QK<sup>T</sup> 的形状是 n × n。第 i 行第 j 列是位置 i 对位置 j 的分数。softmax 按行做，所以每一行的权重和为 1。乘上 V（n × d<sub>v</sub>）之后，每个位置得到一个混合向量。</p>
+  <p>下面这组数把 W 都设成单位阵，于是 Q、K、V 就是输入本身，d<sub>k</sub> = 2。四个词的向量是写定的：动物 [1.2, 0.1]，马路 [0.1, 1.3]，因为 [0.4, 0.4]，它 [1.1, 0.2]。「它」的第一维大，和「动物」点积最大。</p>
+  <div class="card" id="attn-card">
+    <div class="actions" id="q-picks"></div>
+    <label>勾上之后，查询不能看见它右边的位置。这就是 GPT 的因果掩码。
+      <input type="checkbox" id="causal">
+    </label>
+    <h3>这一行的计算</h3>
+    <div class="steps" id="attn-steps"></div>
+    <h3>整张权重。行是查询，列是键</h3>
+    <div id="attn-matrix"></div>
+    <p class="note" id="attn-out"></p>
+  </div>
+</section>
+
+<section id="scale">
+  <h2>为什么要除以 √d<sub>k</sub></h2>
+  <p>假设 q 和 k 的每个分量独立，均值 0、方差 1。点积有 d<sub>k</sub> 项相加，方差就是 d<sub>k</sub>。d<sub>k</sub> = 64 时，点积的典型大小是 8 左右，不是 1。softmax 在分数差很大时会变成几乎为 0 或 1，梯度也接近 0。</p>
+  <p>除以 √d<sub>k</sub> 把方差拉回 1 附近。公式的结果不变成另一种注意力，只是 softmax 的输入处于它有过渡带的区间。</p>
+  <div class="card">
+    <label>除数。原论文取 √d<sub>k</sub>。拉到 1 就是不缩放。
+      <input type="range" id="scale-div" min="1" max="16" step="0.5" value="8">
+    </label>
+    <p class="note">未缩放的分数固定为 [8, 1, 0]，相当于 d<sub>k</sub> = 64 时一个偏大的点积。当前除数 <b id="scale-div-read">8</b>。</p>
+    <div class="row">
+      <div>
+        <h3>不除</h3>
+        <div id="scale-raw"></div>
+      </div>
+      <div>
+        <h3>除完再 softmax</h3>
+        <div id="scale-scaled"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="heads">
+  <h2>多头</h2>
+  <p>一组 W<sub>Q</sub>、W<sub>K</sub>、W<sub>V</sub> 只能学一种对应。多头是 h 组这样的投影，各自的 d<sub>k</sub> 通常是 d / h，算完在最后一维拼起来，再乘一张 W<sub>O</sub> 投回 d：</p>
+  <div class="formula">head<sub>i</sub> = Attention(X W<sub>Q</sub><sup>i</sup>, X W<sub>K</sub><sup>i</sup>, X W<sub>V</sub><sup>i</sup>)</div>
+  <div class="formula">MultiHead = Concat(head<sub>1</sub>, …, head<sub>h</sub>) W<sub>O</sub></div>
+  <p>原论文 d<sub>model</sub> = 512，h = 8，所以每个头 d<sub>k</sub> = d<sub>v</sub> = 64。总的键值计算量和单头用满 512 维同一量级，因为 8 × 64 = 512。</p>
+  <p>仍用上面四个词。头 1 的投影是单位阵，「它」主要看见「动物」。头 2 的键投影把第二维放大 3 倍、第一维乘 0，「马路」的第二维是 1.3，放大后点积最大。两个头在同一层里同时存在。</p>
+  <div class="card">
+    <h3>头 1，「它」的权重</h3>
+    <div id="head-a"></div>
+    <h3>头 2，「它」的权重</h3>
+    <div id="head-b"></div>
+    <p class="note" id="head-note"></p>
+  </div>
+</section>
+
+<section id="block">
+  <h2>一个块</h2>
+  <p>注意力的输出和输入维数相同，所以可以加回去。原论文的子层是先残差、再层归一化：</p>
+  <div class="formula">x ← LayerNorm(x + Sublayer(x))</div>
+  <p>一个编码器块有两个子层：自注意力，然后是逐位置的前馈网络。解码器块在中间再插一个交叉注意力。残差把「这一层什么都没改」变成一个容易达到的解，梯度也有一条不经过非线性的路。</p>
+  <p>层归一化对每一行单独做：减去这一行的均值，除以这一行的标准差，再乘可学习的缩放、加上可学习的偏移。它不在 batch 的样本之间混，所以一句话的归一化不依赖同批里的其他句子。</p>
+  <p>前馈网络对每个位置使用同一套权重，位置之间在这一步不通信：</p>
+  <div class="formula">FFN(x) = max(0, x W<sub>1</sub> + b<sub>1</sub>) W<sub>2</sub> + b<sub>2</sub></div>
+  <p>原论文 W<sub>1</sub> 是 512 × 2048，W<sub>2</sub> 是 2048 × 512。中间层比 d 宽，给每个位置一块私有的非线性容量。注意力负责混合位置，前馈负责在混合之后改写这个向量。</p>
+  <p>GPT-2 起常见的摆法是先归一化再进子层，叫 Pre-Norm：</p>
+  <div class="formula">x ← x + Sublayer(LayerNorm(x))</div>
+  <p>最后一层之外再加一次归一化。深层网络用 Pre-Norm 更稳。读代码时先看归一化在残差的里面还是外面，两种都是 Transformer，数值不一样。</p>
+</section>
+
+<section id="pos">
+  <h2>位置</h2>
+  <p>原论文把正弦位置编码加到词向量上。第 pos 个位置、第 i 对坐标是：</p>
+  <div class="formula">PE(pos, 2i) = sin(pos / 10000<sup>2i/d</sup>)，PE(pos, 2i+1) = cos(pos / 10000<sup>2i/d</sup>)</div>
+  <p>波长从 2π 拉到 10000·2π，短波长区分相邻词，长波长区分段落。它是固定的，不加参数。相对位移 pos+k 可以写成 pos 的线性函数，所以模型有机会学到相对位置，但这只是函数形式允许，不是网络被强制只看相对位置。</p>
+  <h3>RoPE</h3>
+  <p>现在的 GPT 类骨干大多用旋转位置编码。不把位置加到词向量上，而是在算注意力之前，按位置旋转每一对坐标上的 q 和 k。二维时，位置 m 的旋转是：</p>
+  <div class="formula">R<sub>m</sub> = [[cos mθ, −sin mθ], [sin mθ, cos mθ]]</div>
+  <p>点积变成 q<sup>T</sup> R<sub>n−m</sub> k。它只依赖两个位置的差。把整段平移，相对角度不变，分数就不变。</p>
+  <div class="card">
+    <div class="row">
+      <label>每个位置转过的角度 θ（弧度）
+        <input type="range" id="rope-theta" min="0" max="1.5" step="0.05" value="0.6">
+      </label>
+      <label>键比查询超前的位置 n − m
+        <input type="range" id="rope-delta" min="0" max="6" step="1" value="1">
+      </label>
+    </div>
+    <svg class="plane" id="rope-svg" viewBox="-1.4 -1.4 2.8 2.8"></svg>
+    <p class="note" id="rope-read"></p>
+  </div>
+  <p>高维是很多个这样的二维平面，每个平面一个频率 θ<sub>i</sub> = 10000<sup>−2i/d</sup>。值向量不旋转。旋转发生在 Q、K 上，softmax 之前。</p>
+</section>
+
+<section id="encdec">
+  <h2>原论文：编码器—解码器</h2>
+  <p>翻译模型有两座堆栈，原论文各 6 层。编码器读整句源语言，每一层都是自注意力加前馈，能看见源句的所有位置。解码器生成目标语言，每一层三步：</p>
+  <ol>
+    <li>带因果掩码的自注意力。位置 i 只能看见目标句里 1…i。</li>
+    <li>交叉注意力。查询来自解码器，键和值来自编码器最后一层。每个目标词可以看整句源文。</li>
+    <li>前馈网络。</li>
+  </ol>
+  <p>训练时把目标句整体右移一位当输入，正确的下一个词当标签。因果掩码保证位置 i 的损失不会用到第 i 个正确词本身。这叫 teacher forcing：输入是标注，不是模型上一刻自己抽出来的词。</p>
+  <p>论文的 base 配置：d = 512，8 头，前馈 2048，编码器解码器各 6 层，dropout 0.1。WMT 2014 英德 28.4 BLEU，这个配置大约 6500 万参数。八张 GPU 训练 3.5 天是论文里的原话。</p>
+  <p>交叉注意力就是普通的注意力，只是 Q 和 K、V 来自不同的序列。形状仍然是：查询长度 × 键长度的一张权重。</p>
+</section>
+
+<section id="gpt">
+  <h2>GPT</h2>
+  <p>GPT 只留解码器，去掉编码器，也就没有交叉注意力。每个块是因果自注意力加前馈。训练目标是下一个词：</p>
+  <div class="formula">L = − Σ<sub>t</sub> log p(x<sub>t</sub> | x<sub>&lt;t</sub>)</div>
+  <p>p 是最后一层 logits 的 softmax。整段的损失把每个位置的这一项加起来。因为有因果掩码，这些位置在训练时一次前向就算完，不用逐词循环。</p>
+  <p>生成时没有「正确的后半句」可输入。模型只看见已经写出来的前缀，取出最后一个位置的分布，抽出一个词，接到前缀末尾，再前向一次。下面这张表是写死的条件分布，用来把这个循环走完。真实 GPT 的分布由上面的块算出来，抽取和拼接的步骤相同。</p>
+  <div class="card">
+    <p>已写出：<b id="gen-prefix">（空）</b></p>
+    <div id="gen-bars"></div>
+    <div class="actions">
+      <button type="button" id="gen-next">接上概率最大的词</button>
+      <button type="button" id="gen-sample" class="ghost">按概率抽一个</button>
+      <button type="button" id="gen-reset" class="ghost">清空</button>
+    </div>
+  </div>
+  <div class="card">
+    <label>因果掩码长什么样。行只能在左下角取到非零权重，含对角线。
+      <input type="checkbox" id="mask-on" checked>
+    </label>
+    <div id="mask-matrix"></div>
+  </div>
+  <h3>公开配置</h3>
+  <table>
+    <thead><tr><th>模型</th><th>层数</th><th>d</th><th>头</th><th>前馈</th><th>参数量</th></tr></thead>
+    <tbody>
+      <tr><td>Transformer base</td><td>6+6</td><td class="num">512</td><td class="num">8</td><td class="num">2048</td><td>约 6500 万</td></tr>
+      <tr><td>BERT base</td><td>12</td><td class="num">768</td><td class="num">12</td><td class="num">3072</td><td>1.1 亿</td></tr>
+      <tr><td>GPT-2 small</td><td>12</td><td class="num">768</td><td class="num">12</td><td class="num">3072</td><td>1.17 亿</td></tr>
+      <tr><td>GPT-3</td><td>96</td><td class="num">12288</td><td class="num">96</td><td class="num">49152</td><td>1750 亿</td></tr>
+    </tbody>
+  </table>
+  <p class="note">参数量含词嵌入，取各自论文或模型卡。GPT-2 small 是 12 层那一档。GPT-3 的前馈宽度是 4d。</p>
+  <p>GPT 和原论文解码器的差别就这些：没有编码器，掩码永远是因果的，损失是全文的下一个词，而不是一对语言之间的对齐。注意力公式没有换。</p>
+</section>
+
+<section id="others">
+  <h2>BERT、T5、ViT</h2>
+  <p>块还是同一块。变的是谁能看见谁，以及标签是什么。</p>
+  <table>
+    <thead><tr><th>模型</th><th>谁能看见谁</th><th>训练时预测什么</th></tr></thead>
+    <tbody>
+      <tr><td>GPT</td><td>只看见左边，含自己</td><td>下一个词</td></tr>
+      <tr><td>BERT</td><td>左右都看见</td><td>被遮住的词</td></tr>
+      <tr><td>T5</td><td>编码器看整段输入，解码器看自己的左边和编码器</td><td>被挖掉的连续片段</td></tr>
+      <tr><td>ViT</td><td>所有图像块互相看见</td><td>图像的类别，或别的下游标签</td></tr>
+    </tbody>
+  </table>
+  <h3>BERT</h3>
+  <p>双向编码器。输入里随机挑大约 15% 的位置。这些位置中，80% 换成特殊符号 [MASK]，10% 换成一个随机词，10% 保持原词。标签是原来的词。保留 10% 原词，是因为微调时输入里没有 [MASK]，不能让模型只在看见这个符号时才学着填空。</p>
+  <p>BERT 没有「下一个词」的生成循环。要它做生成，得另加解码器，或者改成因果掩码重新训练。GPT 才能直接把抽到的词接回去。</p>
+  <h3>T5</h3>
+  <p>把翻译、摘要、问答都写成「文本进、文本出」。预训练时把连续的一段挖掉，换成一个哨兵符号，解码器生成被挖掉的那些段。编码器—解码器的结构和原论文同一类，数据不再只是平行语料。</p>
+  <h3>ViT</h3>
+  <p>把图像切成固定大小的块，比如 16×16 像素。每块拉直，乘一张矩阵，变成一个 token。224 的图、16 的块，得到 14×14 = 196 个 token。后面就是编码器堆栈，所有块互相看见。分类时常用一个额外的 class token，或者把所有位置平均。视觉语言模型把这些图像 token 接进 GPT 类的语言模型，接法是拼接或交叉注意力，注意力公式仍是上面那一个。</p>
+</section>
+
+<section id="infer">
+  <h2>生成时多出来的两件事</h2>
+  <h3>温度</h3>
+  <p>softmax 之前把 logits 除以温度 T。T = 1 就是训练时的分布。T 小于 1，概率更尖，更常走到最大的那一项。T 大于 1，分布更平。</p>
+  <div class="formula">p<sub>i</sub> = exp(z<sub>i</sub> / T) / Σ<sub>j</sub> exp(z<sub>j</sub> / T)</div>
+  <div class="card">
+    <label>温度 T
+      <input type="range" id="temp" min="0.2" max="2" step="0.1" value="1">
+    </label>
+    <p class="note">logits 固定为 [2.0, 0.6, −0.4]。当前 T = <b id="temp-read">1.0</b></p>
+    <div id="temp-bars"></div>
+  </div>
+  <h3>KV 缓存</h3>
+  <p>生成到第 t 个词时，前 t−1 个位置的键和值不再变化，因为因果掩码下它们看不见新词。把每一层、每一个头的 K 和 V 存下来，新的一步只算新词的 q、k、v，q 再和缓存里所有 k 做点积。缓存的形状是层 × 头 × 时间 × d<sub>k</sub>。序列一长，缓存会比参数本身更占显存。这是推理的实现，不改变训练好的函数。</p>
+  <h3>和训练的差别</h3>
+  <p>训练时输入是标注的前缀。生成时输入是模型自己抽过的词。两条路的分布不一致，叫 exposure bias。它不是注意力公式的一部分。缓解的办法是微调或解码策略，块的定义不用改。</p>
+</section>
+
+<section id="later">
+  <h2>后来的零件</h2>
+  <p>这些改动出现在 GPT-2 之后的骨干里。VLA 用的视觉语言模型几乎都会碰上。</p>
+  <h3>RMSNorm</h3>
+  <p>不做减均值。只按这一行的均方根缩放，再乘一个可学习的增益 g：</p>
+  <div class="formula">RMSNorm(x) = x / √(mean(x<sup>2</sup>) + ε) · g</div>
+  <h3>SwiGLU</h3>
+  <p>前馈不再是「线性、ReLU、线性」。门控线性单元把两支线性打开，一支过 Swish 后和另一支相乘，再投影回去：</p>
+  <div class="formula">Swish(u) = u · sigmoid(u)</div>
+  <div class="formula">FFN(x) = (Swish(x W<sub>gate</sub>) ⊙ x W<sub>up</sub>) W<sub>down</sub></div>
+  <h3>分组查询注意力</h3>
+  <p>查询头仍然是 h 个。键和值的头数改成 g，g 能整除 h。每 g 分之一的查询头共享同一组 K、V。h = g 时就是普通多头。g = 1 时所有查询共享一组键值，叫多查询注意力。算出来的函数变了，换来的是 KV 缓存按 g/h 缩小。</p>
+  <h3>FlashAttention</h3>
+  <p>输出和标准注意力逐元素一致。它不把 n × n 的分数矩阵写回显存，而是按块在片上存储里累加 softmax 的分子和分母。改的是访存，不是公式。</p>
+  <h3>LoRA</h3>
+  <p>微调时冻住 W，只训练低秩增量。B 是 d × r，A 是 r × d，r 远小于 d：</p>
+  <div class="formula">W′ = W + B A</div>
+  <p>前向仍是一次线性变换。OpenVLA 把 7B 模型接到新机器人时用的是这种微调，不是把注意力改成另一种形式。</p>
+</section>
+
+<footer>
+  <p>公式来自 Vaswani 等，Attention Is All You Need，arXiv:1706.03762；Devlin 等，BERT，arXiv:1810.04805；Raffel 等，T5，arXiv:1910.10683；Dosovitskiy 等，ViT，arXiv:2010.11929；Su 等，RoFormer，arXiv:2104.09864；Dao 等，FlashAttention，arXiv:2205.14135；Ainslie 等，GQA，arXiv:2305.13245；Shazeer，GLU Variants，arXiv:2002.05202；Zhang 与 Sennrich，RMSNorm，arXiv:1910.07467；Hu 等，LoRA，arXiv:2106.09685。GPT-2 的配置见 Radford 等 2019 的技术报告，GPT-3 见 Brown 等，arXiv:2005.14165。</p>
+</footer>
+</main>
+<script>
+const TOKENS = ["动物", "马路", "因为", "它"];
+const X = [
+  [1.2, 0.1],
+  [0.1, 1.3],
+  [0.4, 0.4],
+  [1.1, 0.2],
+];
+const SCALE = Math.SQRT2;
+
+function dot(a, b) {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += a[i] * b[i];
+  return s;
+}
+function softmax(xs) {
+  const finite = xs.filter((v) => v !== -Infinity);
+  const m = Math.max(...finite);
+  const ex = xs.map((v) => (v === -Infinity ? 0 : Math.exp(v - m)));
+  const z = ex.reduce((a, b) => a + b, 0);
+  return ex.map((v) => v / z);
+}
+function fmt(v) {
+  if (v === -Infinity) return "−∞";
+  return (Math.round(v * 1000) / 1000).toFixed(3);
+}
+function bars(el, labels, values, cls) {
+  el.replaceChildren();
+  values.forEach((v, i) => {
+    const row = document.createElement("div");
+    row.className = "barline";
+    const name = document.createElement("span");
+    name.textContent = labels[i];
+    const track = document.createElement("div");
+    track.className = "track";
+    const fill = document.createElement("div");
+    fill.className = "fill" + (cls ? " " + cls : "");
+    fill.style.width = Math.max(0, Math.min(1, v)) * 100 + "%";
+    track.appendChild(fill);
+    const num = document.createElement("span");
+    num.textContent = fmt(v);
+    row.append(name, track, num);
+    el.appendChild(row);
+  });
+}
+function colorCell(w) {
+  const t = Math.max(0, Math.min(1, w));
+  const g = Math.round(239 - 120 * t);
+  const b = Math.round(220 - 80 * t);
+  const r = Math.round(255 - 200 * t);
+  return "rgb(" + r + "," + g + "," + b + ")";
+}
+
+let query = 3;
+
+function scoresFor(qRow, kRows, causal) {
+  return kRows.map((k, j) => {
+    if (causal && j > query) return -Infinity;
+    return dot(qRow, k) / SCALE;
+  });
+}
+
+function renderAttn() {
+  const causal = document.getElementById("causal").checked;
+  const raw = X.map((k, j) => (causal && j > query ? -Infinity : dot(X[query], k)));
+  const scaled = raw.map((v) => (v === -Infinity ? -Infinity : v / SCALE));
+  const w = softmax(scaled);
+  const out = [0, 0];
+  w.forEach((wi, j) => {
+    out[0] += wi * X[j][0];
+    out[1] += wi * X[j][1];
+  });
+  const steps = document.getElementById("attn-steps");
+  steps.replaceChildren();
+  const lines = [
+    "查询「" + TOKENS[query] + "」的向量 " + fmtVec(X[query]),
+    "与四个键的点积：" + raw.map(fmt).join("，"),
+    "除以 √2 ≈ 1.414：" + scaled.map(fmt).join("，"),
+    "softmax 权重：" + w.map(fmt).join("，"),
+  ];
+  lines.forEach((text) => {
+    const div = document.createElement("div");
+    div.textContent = text;
+    steps.appendChild(div);
+  });
+  const hold = document.createElement("div");
+  bars(hold, TOKENS, w);
+  steps.appendChild(hold);
+
+  const weights = X.map((_, i) => {
+    const saved = query;
+    query = i;
+    const row = softmax(scoresFor(X[i], X, causal));
+    query = saved;
+    return row;
+  });
+  const table = document.createElement("table");
+  table.className = "matrix";
+  const head = document.createElement("tr");
+  head.appendChild(document.createElement("td"));
+  TOKENS.forEach((t) => {
+    const td = document.createElement("td");
+    td.textContent = t;
+    head.appendChild(td);
+  });
+  table.appendChild(head);
+  weights.forEach((row, i) => {
+    const tr = document.createElement("tr");
+    const th = document.createElement("td");
+    th.textContent = TOKENS[i];
+    tr.appendChild(th);
+    row.forEach((v) => {
+      const td = document.createElement("td");
+      td.textContent = fmt(v);
+      td.style.background = colorCell(v);
+      tr.appendChild(td);
+    });
+    table.appendChild(tr);
+  });
+  const mount = document.getElementById("attn-matrix");
+  mount.replaceChildren(table);
+  document.getElementById("attn-out").textContent =
+    "「" + TOKENS[query] + "」的输出是权重对值向量的加权和：" + fmtVec(out) + "。值向量在这个例子里就是输入本身。";
+}
+function fmtVec(v) {
+  return "[" + v.map(fmt).join(", ") + "]";
+}
+
+function renderScale() {
+  const div = Number(document.getElementById("scale-div").value);
+  document.getElementById("scale-div-read").textContent = div.toFixed(1);
+  const raw = [8, 1, 0];
+  bars(document.getElementById("scale-raw"), ["8", "1", "0"], softmax(raw), "warm");
+  bars(document.getElementById("scale-scaled"), ["8", "1", "0"], softmax(raw.map((v) => v / div)));
+}
+
+function renderHeads() {
+  const q = X[3];
+  const w1 = softmax(X.map((k) => dot(q, k) / SCALE));
+  const k2 = X.map((row) => [0, 3 * row[1]]);
+  const w2 = softmax(k2.map((k) => dot(q, k) / SCALE));
+  bars(document.getElementById("head-a"), TOKENS, w1);
+  bars(document.getElementById("head-b"), TOKENS, w2, "warm");
+  document.getElementById("head-note").textContent =
+    "头 2 的键是 [0, 3×第二维]。「马路」的第二维是 1.3，键变成 [0, 3.900]，和查询 [1.100, 0.200] 的点积是 " +
+    fmt(dot(q, k2[1])) + "，四个里最大。拼起来之后还要乘 W_O，两个头才回到 d 维。";
+}
+
+function renderRope() {
+  const theta = Number(document.getElementById("rope-theta").value);
+  const delta = Number(document.getElementById("rope-delta").value);
+  const q = [1, 0];
+  const k = [1, 0];
+  function rot(v, ang) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    return [c * v[0] - s * v[1], s * v[0] + c * v[1]];
+  }
+  const qr = rot(q, 0);
+  const kr = rot(k, delta * theta);
+  const score = dot(qr, kr);
+  const svg = document.getElementById("rope-svg");
+  svg.replaceChildren();
+  function arrow(v, color) {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", "0");
+    line.setAttribute("y1", "0");
+    line.setAttribute("x2", String(v[0]));
+    line.setAttribute("y2", String(-v[1]));
+    line.setAttribute("stroke", color);
+    line.setAttribute("stroke-width", "0.035");
+    svg.appendChild(line);
+  }
+  const axis = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  axis.setAttribute("d", "M-1.2 0 H1.2 M0 -1.2 V1.2");
+  axis.setAttribute("stroke", "#ddd4c6");
+  axis.setAttribute("stroke-width", "0.015");
+  svg.appendChild(axis);
+  arrow(qr, "#0f5f66");
+  arrow(kr, "#9a4516");
+  document.getElementById("rope-read").textContent =
+    "q 和 k 原来都是 [1, 0]。查询停在位置 0，键在位置 " + delta +
+    "。旋转后的点积是 " + fmt(score) + "，等于 q 与 R_" + delta + " k 的点积。θ = " +
+    theta.toFixed(2) + "。青色是查询，褐色是键。";
+}
+
+const GEN = {
+  "": [["我", 1.6], ["今", 0.7]],
+  "我": [["吃", 1.8], ["看", 0.2]],
+  "我吃": [["饭", 1.7], ["面", 0.5]],
+  "我吃饭": [["。", 1.4]],
+  "我吃面": [["。", 1.4]],
+  "我看": [["书", 1.5]],
+  "我看书": [["。", 1.4]],
+  "今": [["天", 1.6]],
+  "今天": [["我", 1.2]],
+};
+let prefix = "";
+
+function genDist() {
+  const rows = GEN[prefix];
+  if (!rows) return { labels: ["（停）"], probs: [1] };
+  const logits = rows.map((r) => r[1]);
+  return { labels: rows.map((r) => r[0]), probs: softmax(logits), rows };
+}
+function renderGen() {
+  document.getElementById("gen-prefix").textContent = prefix || "（空）";
+  const d = genDist();
+  bars(document.getElementById("gen-bars"), d.labels, d.probs);
+}
+function take(index) {
+  const d = genDist();
+  if (!d.rows) return;
+  prefix += d.rows[index][0];
+  renderGen();
+}
+document.getElementById("gen-next").addEventListener("click", () => {
+  const d = genDist();
+  if (!d.rows) return;
+  let best = 0;
+  d.probs.forEach((p, i) => { if (p > d.probs[best]) best = i; });
+  take(best);
+});
+document.getElementById("gen-sample").addEventListener("click", () => {
+  const d = genDist();
+  if (!d.rows) return;
+  let r = Math.random(), acc = 0, i = 0;
+  for (; i < d.probs.length; i++) {
+    acc += d.probs[i];
+    if (r <= acc) break;
+  }
+  take(Math.min(i, d.rows.length - 1));
+});
+document.getElementById("gen-reset").addEventListener("click", () => { prefix = ""; renderGen(); });
+
+function renderMask() {
+  const on = document.getElementById("mask-on").checked;
+  const n = 4;
+  const table = document.createElement("table");
+  table.className = "matrix";
+  for (let i = 0; i < n; i++) {
+    const tr = document.createElement("tr");
+    for (let j = 0; j < n; j++) {
+      const td = document.createElement("td");
+      const allowed = !on || j <= i;
+      td.textContent = allowed ? "1" : "0";
+      td.style.background = allowed ? colorCell(0.85) : "#efe8dc";
+      tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+  document.getElementById("mask-matrix").replaceChildren(table);
+}
+
+function renderTemp() {
+  const T = Number(document.getElementById("temp").value);
+  document.getElementById("temp-read").textContent = T.toFixed(1);
+  const z = [2.0, 0.6, -0.4].map((v) => v / T);
+  bars(document.getElementById("temp-bars"), ["词 A", "词 B", "词 C"], softmax(z));
+}
+
+const picks = document.getElementById("q-picks");
+TOKENS.forEach((t, i) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "chip" + (i === query ? " on" : "");
+  b.textContent = "查询「" + t + "」";
+  b.addEventListener("click", () => {
+    query = i;
+    [...picks.children].forEach((c, k) => c.classList.toggle("on", k === i));
+    renderAttn();
+  });
+  picks.appendChild(b);
+});
+document.getElementById("causal").addEventListener("change", renderAttn);
+document.getElementById("scale-div").addEventListener("input", renderScale);
+document.getElementById("rope-theta").addEventListener("input", renderRope);
+document.getElementById("rope-delta").addEventListener("input", renderRope);
+document.getElementById("mask-on").addEventListener("change", renderMask);
+document.getElementById("temp").addEventListener("input", renderTemp);
+
+renderAttn();
+renderScale();
+renderHeads();
+renderRope();
+renderGen();
+renderMask();
+renderTemp();
+</script>
+</body>
+</html>

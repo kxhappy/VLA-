@@ -1,5 +1,9 @@
 # Transformer
 
+算法页请打开这个地址，不要点仓库里的 html 文件（那是源码）：
+
+https://htmlpreview.github.io/?https://github.com/kxhappy/VLA-/blob/main/transformer/site/index.html
+
 检索截止 2026-11。论文在 [papers.md](papers.md)，图解和课程站在 [sites.md](sites.md)，视频在 [videos.md](videos.md)。
 
 VLA 不是另一套网络。它是一个已经预训练好的视觉语言模型，再学着输出动作。读 VLA 代码之前，下面这些机制要能自己推一遍。

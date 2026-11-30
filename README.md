@@ -6,7 +6,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| [transformer](transformer/) | 从注意力到动作头会用到的零件：论文、图解站、视频、可运行代码 |
+| [transformer](transformer/) | 从注意力到动作头会用到的零件。算法页：https://htmlpreview.github.io/?https://github.com/kxhappy/VLA-/blob/main/transformer/site/index.html |
 | [vla](vla/) | 操作、导航、人形、世界动作模型、数据与评测、开源仓库、讲解视频 |
 | [links.md](links.md) | 只保留核对过的项目页和课程入口 |
 
